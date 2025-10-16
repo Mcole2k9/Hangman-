@@ -1,0 +1,197 @@
+import React, { useState, useEffect } from "react";
+
+// Multiplayer Hangman — Animals Edition (5-player version)
+// - One person is the "Host" and sees the answer.
+// - The other four are guessers.
+// - Host can provide custom hints during the game.
+// - Built with React and Tailwind CSS.
+
+const ALPHABET = "abcdefghijklmnopqrstuvwxyz".split("");
+const MAX_WRONG = 6;
+
+const ANIMALS = [
+  { name: "antelope", habitat: "Savannas, grasslands" },
+  { name: "armadillo", habitat: "Grasslands & forests" },
+  { name: "bear", habitat: "Forests, mountains" },
+  { name: "beaver", habitat: "Rivers & lakes" },
+  { name: "camel", habitat: "Deserts" },
+  { name: "cheetah", habitat: "Savannas" },
+  { name: "cobra", habitat: "Grasslands & forests" },
+  { name: "dolphin", habitat: "Oceans" },
+  { name: "elephant", habitat: "Savannas & forests" },
+  { name: "giraffe", habitat: "Savannas" },
+  { name: "hippopotamus", habitat: "Rivers & lakes" },
+  { name: "kangaroo", habitat: "Grasslands" },
+  { name: "koala", habitat: "Eucalyptus forests" },
+  { name: "lion", habitat: "Savannas" },
+  { name: "monkey", habitat: "Tropical forests" },
+  { name: "penguin", habitat: "Coastal / Antarctic" },
+  { name: "panda", habitat: "Bamboo forests" },
+  { name: "rhinoceros", habitat: "Savannas & grasslands" },
+  { name: "sloth", habitat: "Rainforests" },
+  { name: "tiger", habitat: "Tropical forests" },
+  { name: "wolf", habitat: "Forests & tundra" },
+  { name: "zebra", habitat: "Savannas" }
+];
+
+function HangmanSVG({ wrong }) {
+  return (
+    <svg viewBox="0 0 120 140" className="w-48 h-56 mx-auto">
+      <line x1="10" y1="130" x2="110" y2="130" strokeWidth="3" stroke="#111" />
+      <line x1="30" y1="130" x2="30" y2="10" strokeWidth="3" stroke="#111" />
+      <line x1="30" y1="10" x2="80" y2="10" strokeWidth="3" stroke="#111" />
+      <line x1="80" y1="10" x2="80" y2="25" strokeWidth="3" stroke="#111" />
+      {wrong > 0 && <circle cx="80" cy="35" r="10" stroke="#111" strokeWidth="2" fill="none" />}
+      {wrong > 1 && <line x1="80" y1="45" x2="80" y2="80" stroke="#111" strokeWidth="2" />}
+      {wrong > 2 && <line x1="80" y1="55" x2="65" y2="70" stroke="#111" strokeWidth="2" />}
+      {wrong > 3 && <line x1="80" y1="55" x2="95" y2="70" stroke="#111" strokeWidth="2" />}
+      {wrong > 4 && <line x1="80" y1="80" x2="68" y2="105" stroke="#111" strokeWidth="2" />}
+      {wrong > 5 && <line x1="80" y1="80" x2="92" y2="105" stroke="#111" strokeWidth="2" />}
+    </svg>
+  );
+}
+
+function getDisplayWord(secret, guessed) {
+  return secret
+    .split("")
+    .map((ch) => (ch === " " ? " " : guessed.has(ch) ? ch : "_"))
+    .join(" ");
+}
+
+export default function HangmanMultiplayer() {
+  const [secretObj, setSecretObj] = useState(null);
+  const [guessed, setGuessed] = useState(new Set());
+  const [wrong, setWrong] = useState(0);
+  const [message, setMessage] = useState("");
+  const [reveal, setReveal] = useState(false);
+  const [customHint, setCustomHint] = useState("");
+  const [hostHint, setHostHint] = useState("");
+  const [isHost, setIsHost] = useState(false);
+
+  useEffect(() => {
+    startNewGame();
+  }, []);
+
+  function startNewGame() {
+    const idx = Math.floor(Math.random() * ANIMALS.length);
+    setSecretObj(ANIMALS[idx]);
+    setGuessed(new Set());
+    setWrong(0);
+    setMessage("");
+    setReveal(false);
+    setCustomHint("");
+    setHostHint("");
+  }
+
+  function handleLetter(letter) {
+    if (!secretObj || reveal) return;
+    if (guessed.has(letter) || wrong >= MAX_WRONG) return;
+
+    const newGuessed = new Set(guessed);
+    newGuessed.add(letter);
+    if (!secretObj.name.includes(letter)) setWrong((w) => Math.min(w + 1, MAX_WRONG));
+    setGuessed(newGuessed);
+  }
+
+  function handleReveal() {
+    if (!secretObj) return;
+    const all = new Set(secretObj.name.split(""));
+    setGuessed(all);
+    setReveal(true);
+  }
+
+  const hasWon = secretObj && secretObj.name.split("").every((ch) => ch === " " || guessed.has(ch));
+  const hasLost = wrong >= MAX_WRONG;
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6">
+      <div className="max-w-4xl w-full bg-white rounded-2xl shadow-lg p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="md:col-span-2">
+          <h1 className="text-3xl font-bold mb-3">Multiplayer Hangman — Animals Edition</h1>
+          <p className="text-sm text-slate-600 mb-2">Supports up to 5 players. One Host receives the answer and can give custom hints.</p>
+
+          <div className="mb-3">
+            <button
+              onClick={() => setIsHost(!isHost)}
+              className="border px-3 py-1 rounded-md text-sm"
+            >
+              {isHost ? "Switch to Guesser" : "Become Host"}
+            </button>
+          </div>
+
+          {secretObj && isHost && (
+            <div className="p-3 mb-4 bg-green-50 rounded-md border border-green-300">
+              <p className="font-medium">You are the Host. The answer is: <span className="font-bold">{secretObj.name}</span></p>
+              <p className="text-sm text-slate-700">Default habitat hint: {secretObj.habitat}</p>
+
+              <div className="mt-2 flex gap-2">
+                <input
+                  type="text"
+                  value={customHint}
+                  onChange={(e) => setCustomHint(e.target.value)}
+                  placeholder="Enter your own hint..."
+                  className="flex-1 border p-1 rounded-md"
+                />
+                <button
+                  onClick={() => setHostHint(customHint)}
+                  className="px-3 py-1 bg-slate-800 text-white rounded-md"
+                >
+                  Send Hint
+                </button>
+              </div>
+            </div>
+          )}
+
+          <HangmanSVG wrong={wrong} />
+
+          <div className="mt-4 text-2xl font-mono tracking-widest">{secretObj ? getDisplayWord(secretObj.name, guessed) : ""}</div>
+          <div className="text-sm text-slate-500 mt-1">Wrong guesses: {wrong} / {MAX_WRONG}</div>
+
+          <div className="flex flex-wrap gap-1 mt-4">
+            {ALPHABET.map((l) => {
+              const disabled = guessed.has(l) || reveal || hasWon || hasLost || isHost;
+              const correct = secretObj && secretObj.name.includes(l);
+              const color = guessed.has(l)
+                ? correct
+                  ? "bg-green-200"
+                  : "bg-rose-200"
+                : "bg-white hover:bg-slate-50";
+              return (
+                <button
+                  key={l}
+                  onClick={() => handleLetter(l)}
+                  disabled={disabled}
+                  className={`w-8 h-8 rounded-md border ${color} text-sm`}
+                >
+                  {l}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 flex gap-2">
+            <button onClick={handleReveal} className="border rounded-md px-3 py-2">Reveal Answer</button>
+            <button onClick={startNewGame} className="border rounded-md px-3 py-2">Restart</button>
+          </div>
+
+          {hostHint && !isHost && (
+            <div className="mt-4 text-blue-700 font-medium">Hint from Host: {hostHint}</div>
+          )}
+
+          {hasWon && <div className="mt-3 text-green-700 font-semibold">🎉 You won! The animal is "{secretObj.name}".</div>}
+          {hasLost && <div className="mt-3 text-rose-700 font-semibold">☠️ You lost. The animal was "{secretObj.name}".</div>}
+        </div>
+
+        <aside className="border-l p-4">
+          <h2 className="text-lg font-semibold mb-2">Game Info</h2>
+          <ul className="text-sm text-slate-600 list-disc pl-5 space-y-1">
+            <li>One Host sees the answer and gives hints.</li>
+            <li>Up to 4 Guessers take turns guessing letters.</li>
+            <li>Host can add custom hints anytime.</li>
+            <li>Guessers can click letters to reveal them.</li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  );
+}
